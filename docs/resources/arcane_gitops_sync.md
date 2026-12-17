@@ -118,7 +118,7 @@ resource "arcane_gitops_sync" "backup" {
 - `max_sync_binary_size` (Int, Optional) — Maximum binary file size to sync, in bytes
 - `max_sync_files` (Int, Optional) — Maximum number of files to sync
 - `max_sync_total_size` (Int, Optional) — Maximum total sync size, in bytes
-- `environment_variables` (Map of String, Optional) — Environment variables for the synced project
+- `environment_variables` (Map of String, Optional) — Environment variables, stored on the sync (envContent) and merged over the repository .env on every sync, including the first deploy during create
 - `start_project` (Bool, Optional) — Whether to start the project after creation (default: `true` with `mode = "deploy"`, `false` in the backup modes). Controls lifecycle behavior only; not sent to the API.
 - `fail_if_name_exists` (Bool, Optional) — If true, fail during the plan phase when a GitOps sync with the same name already exists in the environment, instead of creating a duplicate. Defaults to `false`.
 - `stop_before_rename` (Bool, Optional) — when true, a `project_name` change stops the project, renames it and starts it again in the same apply (default `false`). Arcane only renames stopped projects; without this, the plan fails when the rename targets a running project. See [Renaming the project](#renaming-the-project).
