@@ -143,7 +143,7 @@ func (r *GitOpsSyncResource) Schema(_ context.Context, _ resource.SchemaRequest,
 			"environment_variables": resourceschema.MapAttribute{
 				ElementType: types.StringType,
 				Optional:    true,
-				Description: "Environment variables for the synced project",
+				Description: "Environment variables, stored on the sync (envContent) and merged over the repository .env on every sync, including the first deploy during create",
 			},
 			"start_project": resourceschema.BoolAttribute{
 				Optional:    true,
@@ -553,6 +553,17 @@ func (r *GitOpsSyncResource) Create(ctx context.Context, req resource.CreateRequ
 		v := plan.ComposeOverridePath.ValueString()
 		body.ComposeOverridePath = &v
 	}
+	// Sent on the sync itself: Arcane deploys during create and merges the
+	// sync's envContent into every later sync, so the very first deploy
+	// already sees these variables.
+	if !plan.EnvironmentVariables.IsNull() && !plan.EnvironmentVariables.IsUnknown() {
+		envContent, err := mapToEnvContent(ctx, plan.EnvironmentVariables)
+		if err != nil {
+			resp.Diagnostics.AddError("convert environment variables to .env format failed", err.Error())
+			return
+		}
+		body.EnvContent = &envContent
+	}
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -572,23 +583,6 @@ func (r *GitOpsSyncResource) Create(ctx context.Context, req resource.CreateRequ
 		}
 		updated.EnvironmentID = sync.EnvironmentID
 		sync = updated
-	}
-
-	// If environment variables are provided and a project was created, update the project with env content
-	if !plan.EnvironmentVariables.IsNull() && !plan.EnvironmentVariables.IsUnknown() && sync.ProjectID != nil {
-		envContent, err := mapToEnvContent(ctx, plan.EnvironmentVariables)
-		if err != nil {
-			resp.Diagnostics.AddError("convert environment variables to .env format failed", err.Error())
-			return
-		}
-		projectUpdateBody := sdkclient.ProjectUpdateRequest{
-			EnvContent: &envContent,
-		}
-		_, err = r.client.UpdateProject(ctx, plan.EnvironmentID.ValueString(), *sync.ProjectID, projectUpdateBody)
-		if err != nil {
-			resp.Diagnostics.AddError("update project env content failed", err.Error())
-			return
-		}
 	}
 
 	// Start the project if requested (default: true)
@@ -968,6 +962,19 @@ func (r *GitOpsSyncResource) Update(ctx context.Context, req resource.UpdateRequ
 		v := ""
 		body.PreDeployNetworkMode = &v
 	}
+	if !plan.EnvironmentVariables.Equal(state.EnvironmentVariables) {
+		// An empty string clears the variables on the server.
+		envContent := ""
+		if !plan.EnvironmentVariables.IsNull() && !plan.EnvironmentVariables.IsUnknown() {
+			v, err := mapToEnvContent(ctx, plan.EnvironmentVariables)
+			if err != nil {
+				resp.Diagnostics.AddError("convert environment variables to .env format failed", err.Error())
+				return
+			}
+			envContent = v
+		}
+		body.EnvContent = &envContent
+	}
 	// Note: 'enabled' is read-only and not part of the update request
 
 	sync, err := r.client.UpdateGitOpsSync(ctx, state.EnvironmentID.ValueString(), state.ID.ValueString(), body)
@@ -1095,7 +1102,6 @@ func (r *GitOpsSyncResource) Update(ctx context.Context, req resource.UpdateRequ
 		state.ProjectID = types.StringValue(*sync.ProjectID)
 	} else {
 		state.ProjectID = types.StringNull()
-		state.EnvironmentVariables = types.MapNull(types.StringType)
 	}
 	setGitOpsBackupFields(&state, sync)
 	state.BackupDirectory, state.ComposeOverridePath, state.BackupOnSave, state.BackupPaths = gitOpsBackupInputs(sync, plan)

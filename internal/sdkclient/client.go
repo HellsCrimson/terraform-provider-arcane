@@ -2616,6 +2616,7 @@ type GitOpsSyncCreateRequest struct {
 	BackupPaths         *[]string `json:"backupPaths,omitempty"`
 	BackupOnSave        *bool     `json:"backupOnSave,omitempty"`
 	ComposeOverridePath *string   `json:"composeOverridePath,omitempty"`
+	EnvContent          *string   `json:"envContent,omitempty"`
 }
 
 type GitOpsSyncUpdateRequest struct {
@@ -2643,6 +2644,7 @@ type GitOpsSyncUpdateRequest struct {
 	BackupPaths          *[]string `json:"backupPaths,omitempty"`
 	BackupOnSave         *bool     `json:"backupOnSave,omitempty"`
 	ComposeOverridePath  *string   `json:"composeOverridePath,omitempty"`
+	EnvContent           *string   `json:"envContent,omitempty"`
 }
 
 type GitOpsSync struct {
